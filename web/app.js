@@ -737,6 +737,7 @@ function wire(){
     save();render();
   }));
   $("pname").addEventListener("input",e=>{S.name=e.target.value;save();});
+  document.querySelectorAll("[data-lic]").forEach(b=>b.addEventListener("click",()=>$("licDlg").showModal()));
   // section nav: highlight the section currently in view
   const navLinks=[...document.querySelectorAll("#secnav a")];
   const spy=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting) navLinks.forEach(a=>a.classList.toggle("on",a.dataset.sec===e.target.id));});},

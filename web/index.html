@@ -14,6 +14,7 @@
   <header class="top">
     <div>
       <h1>MeetSpace <span class="h1-3d">3D</span></h1>
+      <div class="credit">by Nithin Eluvathingal · <button type="button" class="lic-link" data-lic>MIT License</button></div>
       <p>Lay out a meeting room, drop in a Cisco, Logitech, Neat, MAXHUB or Huawei device, and check camera coverage, mic pickup and display size per seat, in plan or in 3D.</p>
     </div>
     <div class="actions">
@@ -118,7 +119,35 @@
     <p><b>About the numbers.</b> Values tagged <span class="src ds">datasheet</span> come from vendor or distributor spec pages. Values tagged <span class="src">est.</span> are planning estimates; edit them in each device card to match the current datasheet before you send a design to a customer. Edited values are saved with the project.</p>
     <p>Camera reach is the farthest seat at which a face is framed usefully, not the lens's optical limit. Mic pickup uses the vendor's figure scaled by the planning radius slider, since rated pickup assumes a quiet, treated room. Display size uses the 6× rule: the farthest seat sits no more than six image-heights from the screen.</p>
     <p><b>3D view.</b> Drag to orbit, right-drag to pan, scroll to zoom. <i>Camera view</i> shows the room through the device's lens at its horizontal field of view.</p>
+    <p class="foot-credit">© 2026 Nithin Eluvathingal · MeetSpace 3D is released under the
+      <button type="button" class="lic-link" data-lic>MIT License</button>. Bundled three.js is also MIT-licensed.</p>
   </footer>
+  <dialog id="licDlg" aria-labelledby="licTitle">
+    <h2 id="licTitle">MIT License</h2>
+    <pre>MIT License
+
+Copyright (c) 2026 Nithin Eluvathingal
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+    <p class="n">Bundled three.js r160 (web/vendor): Copyright © 2010-2023 three.js authors, MIT License.</p>
+    <form method="dialog"><button class="btn">Close</button></form>
+  </dialog>
 </div>
 <script src="app.js"></script>
 <script src="audio.js"></script>
