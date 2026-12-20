@@ -4,12 +4,17 @@
    meeting-room label in the PDF's text (or a click on a scanned plan) the free space is flood-filled until the walls stop
    it. Door swings seal doorways; if the fill escapes through an open doorway the walls are thickened step by step.
    The scale comes from a measurement, room areas printed on the plan (e.g. "24.5 m²"), or a "1:100" note. */
-const FP_KW_DEFAULT="meeting, conference, conf, board, boardroom, huddle, training, seminar, vc, video, collab, collaboration, discussion, interview, focus, mr";
+const FP_KW_DEFAULT="meeting, conference, conf, board room, boardroom, huddle, training, seminar, vc, video, collab, collaboration, discussion, interview, focus, mr";
+const FP_KW_OLD="meeting, conference, conf, board, boardroom, huddle, training, seminar, vc, video, collab, collaboration, discussion, interview, focus, mr";
 const FP_MAXPX=4200;                       // longest side of the analysis render
 const FP_INK={dark:120,normal:170,light:215}; // luminance below this counts as a line
 const FP={pdf:null,file:"",page:1,pages:0,W:0,H:0,k:1,ink:null,dil:new Map(),stamp:null,gen:0,texts:[],lines:[],
   rooms:[],pg:{},mode:"",pts:[],drag:null,zoom:1,sel:null,busy:false,nextId:1};
-const fpCfg=()=>(S.fp=Object.assign({vendor:"Cisco",type:"bar",kw:FP_KW_DEFAULT,ceil:2.8,ink:"normal"},S.fp||{}));
+function fpCfg(){
+  S.fp=Object.assign({vendor:"Cisco",type:"bar",kw:FP_KW_DEFAULT,ceil:2.8,ink:"normal"},S.fp||{});
+  if(S.fp.kw===FP_KW_OLD) S.fp.kw=FP_KW_DEFAULT; // the first default matched "Writable board" and other furniture notes
+  return S.fp;
+}
 const fpR1=v=>Math.round(v*10)/10;
 const fpMsg=t=>{$("fpMsg").textContent=t||"";};
 const fpTick=()=>new Promise(r=>setTimeout(r,0));
@@ -26,8 +31,9 @@ async function fpOpenFile(file){
   FP.busy=true; fpMsg(`Opening ${file.name}…`);
   try{
     const lib=await fpPdfjs(), data=new Uint8Array(await file.arrayBuffer());
-    if(FP.pdf) FP.pdf.destroy();
-    FP.pdf=await lib.getDocument({data,isEvalSupported:false,wasmUrl:new URL("vendor/pdfjs/wasm/",document.baseURI).href}).promise;
+    if(FP.task) FP.task.destroy().catch(()=>{}); // free the previous PDF
+    FP.task=lib.getDocument({data,isEvalSupported:false,wasmUrl:new URL("vendor/pdfjs/wasm/",document.baseURI).href});
+    FP.pdf=await FP.task.promise;
     Object.assign(FP,{file:file.name.replace(/\.pdf$/i,""),pages:FP.pdf.numPages,rooms:[],pg:{},sel:null,nextId:1,zoom:1});
     $("fpPage").innerHTML=Array.from({length:FP.pages},(_,i)=>`<option value="${i+1}">Page ${i+1} of ${FP.pages}</option>`).join("");
     $("fpPage").hidden=FP.pages<2;
@@ -52,12 +58,12 @@ async function fpShowPage(n,detect){
   for(const it of tc.items){
     const s=(it.str||"").trim(); if(!s) continue;
     const m=lib.Util.transform(vp.transform,it.transform), fh=Math.hypot(m[2],m[3]), sc=Math.hypot(m[0],m[1]);
-    if(!fh||!sc) continue;
+    if(fh<3||!sc) continue; // invisible or hairline text
     const ux=m[0]/sc, uy=m[1]/sc, len=Math.max(it.width*k,fh*0.5*s.length*0.5), upx=uy, upy=-ux;
     const pts=[[m[4],m[5]],[m[4]+ux*len,m[5]+uy*len],[m[4]+upx*fh,m[5]+upy*fh],[m[4]+ux*len+upx*fh,m[5]+uy*len+upy*fh],
       [m[4]-upx*fh*0.25,m[5]-upy*fh*0.25],[m[4]+ux*len-upx*fh*0.25,m[5]+uy*len-upy*fh*0.25]];
     const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
-    FP.texts.push({s,fh,horiz:Math.abs(uy)<0.1&&ux>0,x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)});
+    FP.texts.push({s,fh,ux,uy,len,horiz:Math.abs(uy)<0.1&&ux>0,x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)});
   }
   FP.lines=fpLines(FP.texts);
   fpBuildMask();
@@ -76,7 +82,7 @@ function fpLines(texts){
     if(L){L.s+=(t.x0-L.x1>0.15*L.fh?" ":"")+t.s; L.x1=Math.max(L.x1,t.x1); L.y0=Math.min(L.y0,t.y0); L.y1=Math.max(L.y1,t.y1);}
     else{const l={...t,cy}; open.push(l); out.push(l);}
   }
-  out.forEach(l=>{l.s=l.s.replace(/\s+/g," ").trim(); l.cx=(l.x0+l.x1)/2; l.cy=(l.y0+l.y1)/2;});
+  out.forEach(l=>{l.s=l.s.replace(/\s+/g," ").trim(); l.cx=(l.x0+l.x1)/2; l.cy=(l.y0+l.y1)/2; if(l.horiz){l.ux=1; l.uy=0; l.len=l.x1-l.x0;}});
   return out;
 }
 function fpBuildMask(){
@@ -197,23 +203,34 @@ const FP_SEATS=/(\d{1,3})\s*(?:-\s*)?(?:pax|seats?|seater|persons?|people|ppl|pe
 const FP_AREA=/(\d+(?:[.,]\d+)?)\s*(?:m²|m2|sq\.?\s?m|sqm)(?![a-z])/i;
 const FP_SQFT=/(\d+(?:[.,]\d+)?)\s*(?:sq\.?\s?ft|ft²|sf)(?![a-z])/i;
 const fpTitle=s=>s===s.toUpperCase()?s.toLowerCase().replace(/(^|[\s\-(/])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\b(Vc|Mr|Av|It)\b/g,x=>x.toUpperCase()):s;
+/* Furniture and fittings whose notes contain a room word ("WRITABLE BOARD", "DISCUSSION TABLE", "OPEN COLLABORATION"). */
+const FP_SKIP=/wash|toilet|w\.?c\b|white\s*board|writable|wall\s*board|games?\b|open\s+collab|pouf|rack|partition|glass|screen|tv\b|panel/i;
+/* A printed room size: "4.3 X 7.1 MTR", "4.3m x 7.1m", "4.30 × 7.10". */
+const FP_DIMS=/(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:m|mtrs?|meters?|metres?)?\s*[x×*]\s*(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:m|mtrs?|meters?|metres?)\b|(\d{1,2}[.,]\d{1,2})\s*[x×]\s*(\d{1,2}[.,]\d{1,2})/i;
 function fpLabels(){
   const re=fpKwRe(); if(!re) return [];
   const used=new Set(), out=[];
-  FP.lines.forEach((L,i)=>{
-    if(used.has(i)||!re.test(L.s)||L.s.length>60) return;
-    const fh=L.fh, near=FP.lines.map((c,j)=>[c,j]).filter(([c,j])=>j===i||(c.cy>L.cy-2.6*fh&&c.cy<L.cy+4.2*fh&&
-      c.cx>L.x0-2*fh&&c.cx<L.x1+2*fh&&c.s.length<40));
+  // biggest text first: room names are usually larger than furniture notes
+  const order=FP.lines.map((L,i)=>i).filter(i=>re.test(FP.lines[i].s)&&FP.lines[i].s.length<=60).sort((a,b)=>FP.lines[b].fh-FP.lines[a].fh);
+  for(const i of order){
+    const L=FP.lines[i]; if(used.has(i)||FP_SKIP.test(L.s)) continue;
+    const fh=L.fh, ux=L.ux??1, uy=L.uy??0, half=(L.len||L.x1-L.x0)/2;
+    // neighbours in the label's own frame (works for rotated text): along the text and "down" from it
+    const frame=c=>{const dx=c.cx-L.cx, dy=c.cy-L.cy; return {along:dx*ux+dy*uy, down:-dx*uy+dy*ux};};
+    const near=FP.lines.map((c,j)=>[c,j,frame(c)]).filter(([c,j,f])=>j===i||(f.down>-2.6*fh&&f.down<4.2*fh&&Math.abs(f.along)<half+2*fh&&c.s.length<40));
+    const below=near.filter(([c,j,f])=>f.down>0.5*fh).sort((a,b)=>a[2].down-b[2].down).map(([c])=>c);
+    if(below[0]&&/^tables?$/i.test(below[0].s)) continue; // "DISCUSSION / TABLE" is furniture
     near.forEach(([,j])=>used.add(j));
     const txt=near.map(([c])=>c.s).join(" | ");
-    const below=near.map(([c])=>c).filter(c=>c.cy>L.cy+0.5*fh).sort((a,b)=>a.cy-b.cy)[0];
-    let name=L.s.replace(FP_SEATS,"").replace(FP_AREA,"").replace(/[|,;:]+\s*$/,"").trim();
-    if(below&&/^(?:(?:room|no\.?|#)\s*)?[A-Z]{0,4}[-\s.]?\d{1,4}[A-Z]?$/i.test(below.s)&&!/\d/.test(name)) name+=" "+below.s;
-    const sm=txt.match(FP_SEATS), am=txt.match(FP_AREA), fm=!am&&txt.match(FP_SQFT);
+    let name=L.s.replace(FP_SEATS,"").replace(FP_AREA,"").replace(FP_DIMS,"").replace(/[|,;:]+\s*$/,"").trim();
+    if(below[0]&&/^(?:(?:room|no\.?|#)\s*)?[A-Z]{0,4}[-\s.]?\d{1,4}[A-Z]?$/i.test(below[0].s)&&!/\d/.test(name)) name+=" "+below[0].s;
+    const sm=txt.match(FP_SEATS), am=txt.match(FP_AREA), fm=!am&&txt.match(FP_SQFT), dm=txt.match(FP_DIMS);
+    const num=v=>parseFloat(String(v).replace(",","."));
+    const dims=dm?[num(dm[1]??dm[3]),num(dm[2]??dm[4])].filter(v=>v>=1&&v<=60):null;
     const box=near.reduce((b,[c])=>({x0:Math.min(b.x0,c.x0),y0:Math.min(b.y0,c.y0),x1:Math.max(b.x1,c.x1),y1:Math.max(b.y1,c.y1)}),{x0:L.x0,y0:L.y0,x1:L.x1,y1:L.y1});
-    out.push({name:fpTitle(name||L.s),seats:sm?+sm[1]:null,area:am?parseFloat(am[1].replace(",",".")):fm?parseFloat(fm[1].replace(",","."))*0.0929:null,
+    out.push({name:fpTitle(name||L.s),seats:sm?+sm[1]:null,area:am?num(am[1]):fm?num(fm[1])*0.0929:null,dims:dims&&dims.length===2?dims:null,
       cx:L.cx,cy:L.cy,fh,box});
-  });
+  }
   return out;
 }
 /* Seeds around a label. A seed only counts if the straight path from the label crosses no wall: at most one thin line
@@ -255,12 +272,13 @@ async function fpDetect(){
     const px=fpRoomAt(fpSeeds(lb),lb.fh);
     const dup=px&&FP.rooms.find(R=>R.page===pg&&R.px&&Math.abs(R.px.x0-px.x0)<4&&Math.abs(R.px.y0-px.y0)<4&&Math.abs(R.px.x1-px.x1)<4&&Math.abs(R.px.y1-px.y1)<4);
     if(dup){dup.alias=(dup.alias||[]).concat(lb.name); continue;}
-    FP.rooms.push(fpNewRoom({name:lb.name,how:"label",px,lb,seatsLbl:lb.seats,area:lb.area}));
+    FP.rooms.push(fpNewRoom({name:lb.name,how:"label",px,lb,seatsLbl:lb.seats,area:lb.area,dimsLbl:lb.dims}));
   }
   fpAutoScale(); fpRefresh();
   const ok=FP.rooms.filter(R=>R.page===pg&&R.how==="label"&&R.px).length, miss=labels.length-ok;
   fpMsg(`Page ${pg}: ${labels.length} meeting-room name${labels.length>1?"s":""} found, ${ok} room${ok===1?"":"s"} outlined`+
-    (miss>0?`, ${miss} not outlined (marked ?; draw them or click inside with Add room)`:"")+". Check each outline, the scale and the seats.");
+    (miss>0?`, ${miss} not outlined (marked ?; draw them or click inside with Add room)`:"")+
+    (FP.pg[pg].mpp?". Check each outline, the scale and the seats.":". This plan has no scale: type one room's real width (W) or length (L) in the table, or use Measure."));
 }
 function fpNewRoom(o){
   return Object.assign({id:FP.nextId++,page:FP.page,on:true,swap:false,manual:false,W:null,D:null,seats:null,seatsSrc:"",dev:null,devAuto:true},o);
@@ -271,11 +289,16 @@ function fpAutoScale(){
   const cnt={};
   FP.lines.forEach(l=>{const m=l.s.match(/(?:^|[^\d.])1\s*:\s*(\d{2,4})(?!\d)/); if(m&&+m[1]>=20&&+m[1]<=2000) cnt[m[1]]=(cnt[m[1]]||0)+1;});
   const N=+(Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]||[0])[0]||null, mppN=N?N*0.0254/72/FP.k:null;
-  const est=FP.rooms.filter(R=>R.page===FP.page&&R.px&&R.area&&!R.px.odd).map(R=>Math.sqrt(R.area/((R.px.x1-R.px.x0)*(R.px.y1-R.px.y0)))).sort((a,b)=>a-b);
+  // sizes printed on the plan ("4.3 X 7.1 MTR") or areas ("24 m²") against the outlines
+  const est=FP.rooms.filter(R=>R.page===FP.page&&R.px&&!R.px.odd&&(R.area||R.dimsLbl)).map(R=>{
+    const w=R.px.x1-R.px.x0, h=R.px.y1-R.px.y0;
+    if(R.dimsLbl){const [a,b]=[...R.dimsLbl].sort((p,q)=>p-q); return (a/Math.min(w,h)+b/Math.max(w,h))/2;}
+    return Math.sqrt(R.area/(w*h));
+  }).sort((a,b)=>a-b);
   const mppA=est.length?est[est.length>>1]:null;
   if(mppA&&mppN) Object.assign(P,Math.abs(mppA/mppN-1)<0.15?{mpp:mppN,src:`1:${N} note on the drawing (matches the room areas)`}
-    :{mpp:mppA,src:`room areas printed on the plan (${est.length}); the 1:${N} note doesn't match this page size`});
-  else if(mppA) Object.assign(P,{mpp:mppA,src:`room areas printed on the plan (${est.length} room${est.length>1?"s":""})`});
+    :{mpp:mppA,src:`room sizes printed on the plan (${est.length}); the 1:${N} note doesn't match this page size`});
+  else if(mppA) Object.assign(P,{mpp:mppA,src:`room sizes printed on the plan (${est.length} room${est.length>1?"s":""})`});
   else if(mppN) Object.assign(P,{mpp:mppN,src:`1:${N} note on the drawing`});
   else Object.assign(P,{mpp:null,src:"unknown: type the drawing scale or use Measure"});
 }
@@ -305,7 +328,9 @@ function fpPick(seats,D){
 function fpSize(R){
   const P=FP.pg[R.page];
   if(!R.manual){
-    if(R.px&&P&&P.mpp){
+    if(R.dimsLbl){ // the size printed on the plan wins over the measured outline
+      const lo=Math.min(...R.dimsLbl), hi=Math.max(...R.dimsLbl); R.W=R.swap?hi:lo; R.D=R.swap?lo:hi;
+    }else if(R.px&&P&&P.mpp){
       const a=(R.px.x1-R.px.x0)*P.mpp, b=(R.px.y1-R.px.y0)*P.mpp, lo=fpR1(Math.min(a,b)), hi=fpR1(Math.max(a,b));
       R.W=R.swap?hi:lo; R.D=R.swap?lo:hi;
     }else{R.W=null; R.D=null;}
@@ -317,7 +342,12 @@ function fpSize(R){
   }
   if(R.devAuto) R.dev=R.seats&&R.D?fpPick(R.seats,R.D):null;
   R.warn=[];
-  if(!R.px&&!R.manual) R.warn.push("Not outlined: draw it, or use Add room and click inside it");
+  if(!R.px&&!R.manual&&!R.dimsLbl) R.warn.push("Not outlined: draw it, or use Add room and click inside it");
+  if(R.dimsLbl&&R.px&&P&&P.mpp&&!R.manual){
+    const a=(R.px.x1-R.px.x0)*P.mpp, b=(R.px.y1-R.px.y0)*P.mpp, lo=Math.min(a,b), hi=Math.max(a,b);
+    if(Math.abs(lo/Math.min(...R.dimsLbl)-1)>0.2||Math.abs(hi/Math.max(...R.dimsLbl)-1)>0.2)
+      R.warn.push(`The outline measures ${fpR1(lo)} × ${fpR1(hi)} m but the plan says ${Math.min(...R.dimsLbl)} × ${Math.max(...R.dimsLbl)} m: the plan's size is used`);
+  }
   if(R.px&&R.px.odd) R.warn.push("Outline may be wrong (not rectangular, or it escaped through an opening): check the size");
   if(R.W&&R.D&&R.seats&&!fpFits(R.W,R.D,R.seats)) R.warn.push(`${R.seats} seats at one table don't fit ${R.W} × ${R.D} m`);
   const d=R.dev&&byId(R.dev);
@@ -415,7 +445,15 @@ function fpRowEvent(e){
   const v=e.target.type==="checkbox"?e.target.checked:e.target.value;
   if(k==="on"){R.on=v; fpTable(); fpDraw(); return;}
   if(k==="name"){R.name=v; return;}
-  if(k==="W"||k==="D"){const n=parseFloat(v); if(n>0){if(!R.manual){R.manual=true;} R[k]=fpR1(n);} }
+  if(k==="W"||k==="D"){
+    const n=parseFloat(v), P=FP.pg[R.page];
+    if(n>0&&P&&!P.mpp&&R.px&&!R.dimsLbl){ // no scale yet: this room's real size sets the scale for the page
+      const w=R.px.x1-R.px.x0, h=R.px.y1-R.px.y0, side=(k==="W")!==R.swap?Math.min(w,h):Math.max(w,h);
+      Object.assign(P,{mpp:n/side,src:`the size you typed for ${R.name}`,how:"typed"});
+      fpRefresh(); fpMsg(`Scale set from ${R.name}: every outlined room on this page is now sized.`); return;
+    }
+    if(n>0){R.manual=true; R[k]=fpR1(n);}
+  }
   if(k==="seats"){const n=parseInt(v,10); if(n>0){R.seats=n; R.seatsSrc="user";}}
   if(k==="dev"&&v){R.dev=v; R.devAuto=false;}
   fpSize(R); fpTable(); fpDraw();
