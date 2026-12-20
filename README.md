@@ -2,10 +2,15 @@
 
 *(formerly Collab Room Planner)*
 
-Desktop app for planning meeting rooms: room size, seats and table, then a Cisco / Logitech / MAXHUB / Huawei
-device (Neat and Huawei IdeaHub ES3 / ES2 / ES2 Plus / S2 / B3 included), with camera coverage, mic pickup and minimum display size per seat, in 2D or 3D. Two devices can be compared side by side.
+Desktop app for planning meeting rooms: room size, seats and table, then a Cisco / Logitech / MAXHUB / Huawei / Neat /
+Shure device (Huawei IdeaHub ES3 / ES2 / ES2 Plus / S2 / B3 included), with camera coverage, mic pickup and minimum display size per seat, in 2D or 3D. Two devices can be compared side by side.
 
-## Run
+## Download (Windows exe)
+[Releases](https://github.com/nithinelu/MeetSpace3D/releases/latest) has `MeetSpace3D.exe`: one file, no Python or install
+needed (Windows 10/11 with WebView2). It is unsigned, so SmartScreen may ask: More info → Run anyway. The exe has every
+feature except the startup vendor product check, which is only in the Python app.
+
+## Run (Python)
 - Start Menu or Desktop shortcut **MeetSpace 3D**, or double-click `MeetSpace 3D.bat`.
 - First time on a new PC: run `setup.bat` (installs `pywebview` + `openpyxl` and adds the shortcuts).
 
@@ -50,6 +55,20 @@ device (Neat and Huawei IdeaHub ES3 / ES2 / ES2 Plus / S2 / B3 included), with c
   exact geometry: room size, chairs/presenter, tables (any angle), columns/doors, the Cisco endpoint's position and angle,
   displays (size, height, dual), Room Vision PTZ with Cross-View / Extended Speaker View roles, table/ceiling mics and
   ceiling speakers. It loads into option A; option B can be compared on the same room. Re-export round-trips the layout.
+- **Floor plan…**: open a PDF floor plan and get a first-cut design for every meeting room on it.
+  - Rooms are found from their names in the PDF's text (default words: meeting, conference, board, huddle, training,
+    VC, MR-01 …; editable). From each name the drawing is flood-filled out to the walls; door swings seal doorways,
+    and an open doorway is closed by thickening the walls step by step. Labels written on a table, rotated labels and
+    names split into single letters are handled. Seats ("8 pax", "12 seats") and areas ("24.0 m²") are read from the label.
+  - Scale: from the room areas on the plan, a "1:100" note, the Scale box, or **Measure** (click two points, type the
+    real distance).
+  - Scanned plans (no text layer): **Add room** and click inside each room, or **Draw room**; then Measure.
+  - Review table: tick rooms, rename, fix width/length/seats, pick the device (auto: the smallest device of the chosen
+    vendor that covers the seats and the room length), ↻ moves the display to the other wall, Open loads the room into
+    the planner. ⚠ marks outlines or seat counts to check.
+  - **Save VRC files + floor summary…** writes one `.vrc.json` per room (open each in the Video Room Calculator) and
+    `<plan> - floor summary.csv`: every room's size, seats, device, display, coverage and notes, a combined BOQ and a
+    BOQ per room. In the browser version this is one zip download.
 - **Vendor product check** (every start, in the background): each product's official page (Cisco/Webex, Logitech, Neat,
   MAXHUB, Huawei, Shure, Sennheiser, Biamp, QSC) is opened in a hidden browser window and checked: still listed, now
   showing a newer model (e.g. G2 → G3), end-of-sale wording, or page gone. The header badge shows progress and the
@@ -66,11 +85,16 @@ device (Neat and Huawei IdeaHub ES3 / ES2 / ES2 Plus / S2 / B3 included), with c
   side & rear walls White or Wood (Mounting & cabling → Wall finish); white walls get framed acoustic panels at the rear.
 - **Save image…** writes a 1600×900 PNG of the 3D view.
 
+## Website
+The web version (landing page + this planner in a browser) is built from the separate `MeetSpace3D-Web` folder next
+to this one: `py build_site.py` there reads `web/` from here. See its README.
+
 ## Files
 - `planner_app.py`: pywebview window and file dialogs. `boq_export.py`: Excel writer. `catalog_check.py`: startup product check.
-- `web/`: UI (`app.js` = catalog, layout, analysis, 2D, BOQ; `view3d.js` = three.js scene). three.js r160 is bundled
-  in `web/vendor`, so no internet is needed.
+- `web/`: UI (`app.js` = catalog, layout, analysis, 2D, BOQ; `view3d.js` = three.js scene; `floorplan.js` = floor plan
+  import). three.js r160 and pdf.js 6.5 are bundled in `web/vendor`, so no internet is needed.
 - Last session state: `%APPDATA%\MeetSpace 3D\state.json`.
 
 ## License
-MIT, see [LICENSE](LICENSE). Bundled three.js (web/vendor) is also MIT-licensed.
+MIT, see [LICENSE](LICENSE). Bundled three.js (web/vendor) is also MIT-licensed; bundled pdf.js (web/vendor/pdfjs) is
+Apache 2.0 (its licence and the decoder licences are in that folder).

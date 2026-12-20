@@ -24,6 +24,7 @@
         <option value="dark">Theme: Graphite Dark</option><option value="system">Theme: Follow Windows</option>
       </select>
       <button class="btn ghost" id="openProj" title="Ctrl+O">Open…</button>
+      <button class="btn ghost" id="floorPlan" title="Find the meeting rooms in a PDF floor plan and make a VRC file for each">Floor plan…</button>
       <button class="btn ghost" id="importVrc" title="Import a Video Room Calculator .vrc.json (Ctrl+I)">Import VRC…</button>
       <button class="btn ghost" id="saveProj" title="Ctrl+S">Save…</button>
       <button class="btn" id="exportXlsx" title="Ctrl+E">Export BOQ to Excel</button>
@@ -122,6 +123,45 @@
     <p class="foot-credit">© 2026 Nithin Eluvathingal · MeetSpace 3D is released under the
       <button type="button" class="lic-link" data-lic>MIT License</button>. Bundled three.js is also MIT-licensed.</p>
   </footer>
+  <dialog id="fpDlg" aria-labelledby="fpTitle">
+    <div class="fp-head">
+      <h2 id="fpTitle">Floor plan → meeting rooms</h2>
+      <label class="btn">Open PDF…<input type="file" id="fpFile" accept=".pdf,application/pdf" hidden></label>
+      <select id="fpPage" aria-label="Page" hidden></select>
+      <label class="fp-f"><span class="hint">Scale 1 :</span><input type="number" id="fpRatio" min="1" step="1" aria-label="Drawing scale, 1 to"></label>
+      <button class="mini" id="fpMeasure" aria-pressed="false" title="Click two points on the plan, then type their real distance">Measure…</button>
+      <span class="fp-f" id="fpMeasureBox" hidden><span class="hint">Distance (m)</span><input type="number" id="fpDist" min="0.1" step="0.01" aria-label="Real distance in metres"><button class="mini" id="fpDistOk">Set</button></span>
+      <span class="fp-src" id="fpScaleSrc"></span>
+      <button class="mini fp-x" id="fpClose" aria-label="Close">✕</button>
+    </div>
+    <div class="fp-head fp-sub">
+      <label class="fp-f"><span class="hint">Vendor</span><select id="fpVendor"></select></label>
+      <label class="fp-f"><span class="hint">Type</span><select id="fpType"><option value="bar">Video bars / kits</option><option value="board">Boards</option></select></label>
+      <label class="fp-f"><span class="hint">Ceiling (m)</span><input type="number" id="fpCeil" min="2.2" max="8" step="0.1"></label>
+      <label class="fp-f fp-kw"><span class="hint">Room names to look for</span><input id="fpKw"></label>
+      <label class="fp-f"><span class="hint">Walls</span><select id="fpInk"><option value="dark">Dark lines only</option><option value="normal">Normal</option><option value="light">Include light lines</option></select></label>
+      <button class="mini" id="fpDetect" title="Search the page again for meeting-room names">Find rooms</button>
+    </div>
+    <div class="fp-body">
+      <div class="fp-left">
+        <div class="fp-tools">
+          <span class="seg" id="fpMode"><button data-m="" aria-pressed="true">Select</button><button data-m="click" aria-pressed="false">Add room (click inside)</button><button data-m="draw" aria-pressed="false">Draw room</button></span>
+          <span class="seg"><button id="fpZoomOut" title="Zoom out">−</button><button id="fpZoomFit" title="Fit width">Fit</button><button id="fpZoomIn" title="Zoom in (Ctrl + wheel)">+</button></span>
+        </div>
+        <div class="fp-view" id="fpView">
+          <div class="fp-stage" id="fpStage" hidden><canvas id="fpCanvas"></canvas><svg id="fpSvg" preserveAspectRatio="none"></svg></div>
+          <div class="fp-empty" id="fpEmpty">Open a PDF floor plan. Meeting rooms are found from their names on the plan
+            (for example "Meeting Room 3 · 8 pax"); on a scanned plan, click inside each room with Add room.
+            The thick edge of each outline marks the display wall.</div>
+        </div>
+      </div>
+      <div class="fp-side">
+        <div class="fp-tools"><span class="label">Rooms</span><span class="hint" id="fpCount"></span></div>
+        <div class="tbl fp-tblwrap"><table id="fpTbl"><thead><tr><th></th><th>#</th><th>Room</th><th title="Width along the display wall">W m</th><th title="Length away from the display">L m</th><th>Seats</th><th>Device</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+    <div class="fp-foot"><span class="status" id="fpMsg" role="status"></span><button class="btn" id="fpGo">Save VRC files + floor summary…</button></div>
+  </dialog>
   <dialog id="licDlg" aria-labelledby="licTitle">
     <h2 id="licTitle">MIT License</h2>
     <pre>MIT License
@@ -145,7 +185,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.</pre>
-    <p class="n">Bundled three.js r160 (web/vendor): Copyright © 2010-2023 three.js authors, MIT License.</p>
+    <p class="n">Bundled three.js r160 (web/vendor): Copyright © 2010-2023 three.js authors, MIT License. Bundled pdf.js 6.5 (web/vendor/pdfjs): Mozilla Foundation, Apache License 2.0.</p>
     <form method="dialog"><button class="btn">Close</button></form>
   </dialog>
 </div>
@@ -155,6 +195,7 @@ SOFTWARE.</pre>
 <script src="install.js"></script>
 <script src="vrc.js"></script>
 <script src="productcheck.js"></script>
+<script src="floorplan.js"></script>
 <script type="module" src="view3d.js"></script>
 </body>
 </html>

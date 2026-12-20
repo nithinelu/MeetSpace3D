@@ -7,6 +7,7 @@ Run:  py planner_app.py      (or pythonw for no console)
 import base64
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -132,6 +133,20 @@ class Api:
             path += ".vrc.json"
         Path(path).write_text(text, encoding="utf-8")
         return path
+
+    def save_files(self, files):
+        """Floor plan import: write several text files (VRC per room + floor summary) into a folder the user picks."""
+        folder = _first(self._window.create_file_dialog(webview.FileDialog.FOLDER, directory=self._last_dir))
+        if not folder:
+            return None
+        try:
+            for f in files:
+                name = re.sub(r'[\\/:*?"<>|]+', "", str(f.get("name", ""))).strip() or "file.txt"
+                (Path(folder) / name).write_text(f.get("text", ""), encoding="utf-8")
+        except OSError as e:
+            return {"error": f"Could not write to {folder}: {e}"}
+        self._last_dir = folder
+        return {"path": folder, "count": len(files)}
 
     def export_boq(self, payload):
         name = (payload.get("name") or "Room").strip() or "Room"

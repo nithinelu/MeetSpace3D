@@ -80,9 +80,17 @@ const CATALOG = [
   {v:"Neat",id:"neat-boardpro",name:"Board Pro 65\"",hfov:113,pan:0,reach:8,mic:10,cap:14,board:65,
    kit:["Neat Board Pro (65\")","Neat Pad (controller, optional)"],addon:{name:"—",r:0,max:0,incl:0},
    src:{hfov:1,reach:0,mic:1}},
+
+  // Shure IntelliMix Bar Pro (2026): 4 × 4K cameras, 135° combined FOV (shure.com); 24-mic Microflex Advance array,
+  // 8.5 m pickup (user guide, via review); Teams Rooms on Android built in; DC power supply, no PoE. Reach/cap estimated
+  // from Shure's "medium-to-large room" certification.
+  {v:"Shure",id:"shure-barpro",name:"IntelliMix Bar Pro",hfov:135,pan:0,reach:8,mic:8.5,cap:16,board:0,
+   kit:["Shure IntelliMix Bar Pro Kit (IMXBPK-B): bar with 4 × 4K cameras, 24-mic array, stereo speakers, Microsoft Teams Rooms compute",
+        "Shure IntelliMix 10-inch Touch Panel (in kit)"],addon:{name:"—",r:0,max:0,incl:0},
+   src:{hfov:1,reach:0,mic:1}},
 ];
-const VENDORS=["Cisco","Logitech","MAXHUB","Huawei","Neat"];
-const VENDOR_COLOR={Cisco:"#049fd9",Logitech:"#00a8e0",MAXHUB:"#e4002b",Huawei:"#c7000b",Neat:"#2b2b2b"};
+const VENDORS=["Cisco","Logitech","MAXHUB","Huawei","Neat","Shure"];
+const VENDOR_COLOR={Cisco:"#049fd9",Logitech:"#00a8e0",MAXHUB:"#e4002b",Huawei:"#c7000b",Neat:"#2b2b2b",Shure:"#b07d10"};
 
 /* Extension cameras. hfov>=360 = table-centre 360° camera; track = PTZ that re-aims itself
    (seats inside its pan range count as covered); mic = pickup radius when it has its own mics. */

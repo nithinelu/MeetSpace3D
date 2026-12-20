@@ -252,3 +252,50 @@ header.top .credit{margin-top:2px;font-size:.82rem;color:rgba(255,255,255,.85);l
 #licDlg::backdrop{background:rgba(10,20,35,.45)}
 #licDlg pre{white-space:pre-wrap;font-family:var(--f-mono);font-size:.8rem;line-height:1.5;background:var(--chip);border-radius:8px;padding:12px 14px;max-height:50vh;overflow:auto}
 #licDlg form{text-align:right;margin-top:10px}
+
+/* floor plan dialog */
+#fpDlg{width:calc(100vw - 24px);max-width:none;height:calc(100vh - 24px);max-height:none;border:1px solid var(--rule);border-radius:12px;background:var(--sheet);color:var(--ink);padding:0;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#fpDlg[open]{display:flex;flex-direction:column}
+#fpDlg::backdrop{background:rgba(10,20,35,.45)}
+.fp-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--rule)}
+.fp-head h2{margin:0 8px 0 0;font-size:1.05rem}
+.fp-sub{background:var(--chip)}
+.fp-f{display:inline-flex;align-items:center;gap:6px}
+.fp-f input,.fp-f select,#fpPage{font:inherit;font-size:.84rem;padding:4px 6px;border:1px solid var(--rule);border-radius:6px;background:var(--sheet);color:var(--ink)}
+.fp-f input[type=number]{width:74px}
+.fp-kw{flex:1;min-width:260px}.fp-kw input{flex:1}
+.fp-src{font-size:.78rem;color:var(--muted)}.fp-src.bad{color:var(--bad)}
+.fp-x{margin-left:auto}
+.fp-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(520px,46%)}
+.fp-left,.fp-side{display:flex;flex-direction:column;min-height:0}
+.fp-side{border-left:1px solid var(--rule)}
+.fp-tools{display:flex;gap:10px;align-items:center;padding:8px 12px;flex-wrap:wrap}
+.fp-view{flex:1;min-height:0;overflow:auto;position:relative;background:var(--bg)}
+.fp-stage{position:relative;line-height:0;cursor:default}
+.fp-stage[data-mode="click"],.fp-stage[data-mode="draw"],.fp-stage[data-mode="measure"]{cursor:crosshair}
+.fp-stage canvas{width:100%;height:auto;display:block;background:#fff}
+.fp-stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fp-empty{padding:40px;color:var(--muted);max-width:60ch;line-height:1.5}
+.fp-r rect{fill:var(--accent);fill-opacity:.14;stroke:var(--accent);stroke-width:2}
+.fp-r .fp-disp{stroke:var(--accent);stroke-width:6}
+.fp-r text,.fp-r.miss text{fill:var(--accent);font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:3px;font-family:var(--f-display,sans-serif)}
+.fp-r.warn rect{stroke:var(--warn);fill:var(--warn)}.fp-r.warn .fp-disp{stroke:var(--warn)}.fp-r.warn text{fill:var(--warn)}
+.fp-r.off rect{fill-opacity:.03;stroke-dasharray:6 5}.fp-r.off text{opacity:.5}
+.fp-r.sel rect{stroke-width:4;fill-opacity:.28}
+.fp-r.miss circle{fill:#fff;stroke:var(--bad);stroke-width:2}.fp-r.miss text{fill:var(--bad)}
+.fp-meas circle{fill:var(--mic)}.fp-meas line{stroke:var(--mic);stroke-width:2}
+.fp-drag{fill:var(--accent);fill-opacity:.12;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 4}
+.fp-tblwrap{flex:1;min-height:0;overflow:auto;padding:0 12px 12px}
+#fpTbl{width:100%;border-collapse:collapse;font-size:.84rem}
+#fpTbl th{text-align:left;font-weight:600;color:var(--muted);padding:4px;border-bottom:1px solid var(--rule);position:sticky;top:0;background:var(--sheet)}
+#fpTbl td{padding:3px 4px;border-bottom:1px solid var(--grid);vertical-align:middle}
+#fpTbl tr.sel td{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+#fpTbl input:not([type=checkbox]),#fpTbl select{font:inherit;font-size:.82rem;padding:3px 5px;border:1px solid var(--rule);border-radius:5px;background:var(--sheet);color:var(--ink);width:100%;min-width:0}
+#fpTbl input[type=number]{width:52px}
+#fpTbl input.est{color:var(--muted);font-style:italic}
+#fpTbl td:nth-child(3){min-width:110px}#fpTbl td:nth-child(7){min-width:140px;max-width:190px}
+.fp-n{white-space:nowrap;font-weight:600;cursor:pointer}
+.fp-w{color:var(--warn);margin-left:3px;cursor:help}
+.fp-act{white-space:nowrap}.fp-act .mini{padding:3px 7px;margin-left:2px}
+.fp-foot{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 14px;border-top:1px solid var(--rule)}
+@media (max-width:1100px){.fp-body{grid-template-columns:1fr;grid-template-rows:1fr 1fr}.fp-side{border-left:0;border-top:1px solid var(--rule)}}

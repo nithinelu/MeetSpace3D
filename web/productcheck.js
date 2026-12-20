@@ -34,6 +34,7 @@ const PAGES={
   "neat-board50":{v:"Neat",name:"Board 50",url:"https://neat.no/board-50/",kw:["Board 50"]},
   "neat-boardpro":{v:"Neat",name:"Board Pro",url:"https://neat.no/board-pro/",kw:["Board Pro"]},
   "neat-center":{v:"Neat",name:"Center",url:"https://neat.no/center/",kw:["Neat Center"]},
+  "shure-barpro":{v:"Shure",name:"IntelliMix Bar Pro",url:"https://www.shure.com/en-US/products/video-conferencing/imxbpk",kw:["IntelliMix Bar Pro"]},
   "shure-mxn5":{v:"Shure",name:"MXN5W-C",url:"https://www.shure.com/en-US/products/loudspeakers/mxn5",kw:["MXN5"]},
   "shure-mxa925":{v:"Shure",name:"MXA925",url:"https://www.shure.com/en-US/products/microphones/mxa925",kw:["MXA925"],model:"MXA925"},
   "shure-p300":{v:"Shure",name:"IntelliMix P300",url:"https://www.shure.com/en-US/products/mixers/p300",kw:["P300"]},
