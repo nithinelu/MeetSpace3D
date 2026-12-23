@@ -109,6 +109,19 @@ class Api:
         Path(path).write_bytes(_decode(data_url))
         return path
 
+    def save_pdf(self, data_url, filename):
+        """Floor plan: the plan with the finished rooms marked."""
+        path = self._save_dialog(re.sub(r'[\\/:*?"<>|]+', "", filename), ("PDF document (*.pdf)",))
+        if not path:
+            return None
+        if not path.lower().endswith(".pdf"):
+            path += ".pdf"
+        try:
+            Path(path).write_bytes(_decode(data_url))
+        except OSError as e:
+            return {"error": f"Could not write {path} (is it open in a PDF viewer?): {e}"}
+        return {"path": path}
+
     def open_vrc(self):
         path = _first(self._window.create_file_dialog(
             webview.FileDialog.OPEN, directory=self._last_dir,

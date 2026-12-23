@@ -34,12 +34,35 @@ async function fpOpenFile(file){
     if(FP.task) FP.task.destroy().catch(()=>{}); // free the previous PDF
     FP.task=lib.getDocument({data,isEvalSupported:false,wasmUrl:new URL("vendor/pdfjs/wasm/",document.baseURI).href});
     FP.pdf=await FP.task.promise;
-    Object.assign(FP,{file:file.name.replace(/\.pdf$/i,""),pages:FP.pdf.numPages,rooms:[],pg:{},sel:null,nextId:1,zoom:1});
+    Object.assign(FP,{file:file.name.replace(/\.pdf$/i,""),pages:FP.pdf.numPages,rooms:[],pg:{},sel:null,nextId:1,zoom:1,key:null});
+    const old=fpRecall();
     $("fpPage").innerHTML=Array.from({length:FP.pages},(_,i)=>`<option value="${i+1}">Page ${i+1} of ${FP.pages}</option>`).join("");
     $("fpPage").hidden=FP.pages<2;
-    await fpShowPage(1,true);
+    await fpShowPage(old?old.page:1,!old);
+    FP.key=FP.pdf.fingerprints[0];
+    if(old){fpRefresh(); fpMsg(`Page ${FP.page}: ${FP.rooms.length} room${FP.rooms.length===1?"":"s"} restored from last time, ${FP.rooms.filter(R=>R.done).length} marked done. Find rooms searches the plan again.`);}
+    fpKeep();
   }catch(e){fpMsg("Couldn't open the PDF: "+(e.message||e));}
   finally{FP.busy=false;}
+}
+
+/* The rooms, sizes and Done marks of the last 10 plans are kept with the app's settings (by PDF fingerprint), so work on a
+   floor can go on another day. They are left out of saved room projects. */
+function fpKeep(){
+  if(!FP.key) return;
+  const c=fpCfg(), P=c.plans||(c.plans={});
+  delete P[FP.key];
+  if(FP.rooms.length) P[FP.key]={page:FP.page,pg:FP.pg,rooms:FP.rooms.map(({warn,...R})=>R)};
+  Object.keys(P).slice(0,-10).forEach(k=>delete P[k]);
+  save();
+}
+function fpRecall(){
+  const o=(fpCfg().plans||{})[FP.pdf.fingerprints[0]];
+  if(!o||!Array.isArray(o.rooms)||!o.rooms.length) return null;
+  const c=JSON.parse(JSON.stringify(o));
+  FP.rooms=c.rooms; FP.pg=c.pg||{}; FP.nextId=Math.max(...c.rooms.map(R=>R.id))+1;
+  FP.rooms.forEach(R=>{if(!FP.pg[R.page]) FP.pg[R.page]={mpp:null,src:"",how:"auto"};});
+  return {page:c.page>=1&&c.page<=FP.pages?c.page:1};
 }
 
 /* Render a page, read its text and build the line mask. detect=true also looks for meeting rooms. */
@@ -259,6 +282,7 @@ function fpOpenPath(x0,y0,x1,y1,fh,box){
 async function fpDetect(){
   if(!FP.pdf) return;
   const pg=FP.page, labels=fpLabels();
+  const done=new Set(FP.rooms.filter(R=>R.page===pg&&R.how==="label"&&R.done).map(R=>R.name)); // keep Done marks when searching again
   FP.rooms=FP.rooms.filter(R=>R.page!==pg||R.how!=="label");
   if(!labels.length){
     fpAutoScale(); fpTable(); fpDraw();
@@ -272,7 +296,7 @@ async function fpDetect(){
     const px=fpRoomAt(fpSeeds(lb),lb.fh);
     const dup=px&&FP.rooms.find(R=>R.page===pg&&R.px&&Math.abs(R.px.x0-px.x0)<4&&Math.abs(R.px.y0-px.y0)<4&&Math.abs(R.px.x1-px.x1)<4&&Math.abs(R.px.y1-px.y1)<4);
     if(dup){dup.alias=(dup.alias||[]).concat(lb.name); continue;}
-    FP.rooms.push(fpNewRoom({name:lb.name,how:"label",px,lb,seatsLbl:lb.seats,area:lb.area,dimsLbl:lb.dims}));
+    FP.rooms.push(fpNewRoom({name:lb.name,how:"label",px,lb,done:done.has(lb.name),seatsLbl:lb.seats,area:lb.area,dimsLbl:lb.dims}));
   }
   fpAutoScale(); fpRefresh();
   const ok=FP.rooms.filter(R=>R.page===pg&&R.how==="label"&&R.px).length, miss=labels.length-ok;
@@ -281,7 +305,7 @@ async function fpDetect(){
     (FP.pg[pg].mpp?". Check each outline, the scale and the seats.":". This plan has no scale: type one room's real width (W) or length (L) in the table, or use Measure."));
 }
 function fpNewRoom(o){
-  return Object.assign({id:FP.nextId++,page:FP.page,on:true,swap:false,manual:false,W:null,D:null,seats:null,seatsSrc:"",dev:null,devAuto:true},o);
+  return Object.assign({id:FP.nextId++,page:FP.page,on:true,done:false,swap:false,manual:false,W:null,D:null,seats:null,seatsSrc:"",dev:null,devAuto:true},o);
 }
 /* Scale: measurement > typed 1:N > room areas printed on the plan (checked against a 1:N note) > 1:N note. */
 function fpAutoScale(){
@@ -366,14 +390,14 @@ function fpDraw(){
   let h="";
   FP.rooms.forEach((R,i)=>{
     if(R.page!==FP.page) return;
-    const cls=`fp-r${R.on?"":" off"}${R.warn&&R.warn.length?" warn":""}${FP.sel===R.id?" sel":""}`;
+    const cls=`fp-r${R.on?"":" off"}${R.done?" done":""}${R.warn&&R.warn.length?" warn":""}${FP.sel===R.id?" sel":""}`;
     if(R.px){
       const {x0,y0,x1,y1}=R.px;
       h+=`<g class="${cls}" data-id="${R.id}"><rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}"${ns}/>`;
       const W=x1-x0, H=y1-y0, wide=W>=H; // display wall: short side unless swapped
       const dw=(wide!==R.swap)?[x0,y0,x0,y1]:[x0,y0,x1,y0];
       h+=`<line class="fp-disp" x1="${dw[0]}" y1="${dw[1]}" x2="${dw[2]}" y2="${dw[3]}"${ns}/>`;
-      h+=`<text x="${x0+fs*0.4}" y="${y0+fs*1.1}" font-size="${fs}">${i+1}</text></g>`;
+      h+=`<text x="${x0+fs*0.4}" y="${y0+fs*1.1}" font-size="${fs}">${i+1}${R.done?" ✓":""}</text></g>`;
     }else if(R.lb){
       h+=`<g class="${cls} miss" data-id="${R.id}"><circle cx="${R.lb.cx}" cy="${R.lb.cy}" r="${fs*0.9}"${ns}/><text x="${R.lb.cx}" y="${R.lb.cy+fs*0.35}" font-size="${fs}" text-anchor="middle">${i+1}?</text></g>`;
     }
@@ -415,9 +439,10 @@ function fpSelect(id,scroll){
 
 /* ---------- room table ---------- */
 function fpTable(){
+  fpKeep();
   const tb=$("fpTbl").tBodies[0], list=FP.rooms;
-  $("fpCount").textContent=list.length?`${list.filter(R=>R.on).length} of ${list.length} rooms selected`:"";
-  if(!list.length){tb.innerHTML=`<tr><td colspan="8" class="hint">${FP.pdf?"No rooms yet.":"Open a PDF floor plan to start."}</td></tr>`; return;}
+  $("fpCount").textContent=list.length?`${list.filter(R=>R.on).length} of ${list.length} rooms selected · ${list.filter(R=>R.done).length} done`:"";
+  if(!list.length){tb.innerHTML=`<tr><td colspan="9" class="hint">${FP.pdf?"No rooms yet.":"Open a PDF floor plan to start."}</td></tr>`; return;}
   tb.innerHTML=list.map((R,i)=>{
     const w=R.warn&&R.warn.length?`<span class="fp-w" title="${esc(R.warn.join("\n"))}">⚠</span>`:"";
     const pg=FP.pages>1?` <span class="hint">p${R.page}</span>`:"";
@@ -429,6 +454,7 @@ function fpTable(){
       <td><input type="number" data-k="D" min="1" max="40" step="0.1" value="${R.D??""}" aria-label="Length away from the display (m)"></td>
       <td><input type="number" data-k="seats" min="1" max="60" step="1" value="${R.seats??""}" aria-label="Seats" title="${R.seatsSrc==="label"?"From the plan":R.seatsSrc==="est"?"Estimated from the room size":"Entered"}" class="${R.seatsSrc==="est"?"est":""}"></td>
       <td><select data-k="dev" aria-label="Device">${R.dev?"":`<option value="">—</option>`}${deviceOptions(R.dev)}</select></td>
+      <td class="fp-dn"><input type="checkbox" data-k="done" ${R.done?"checked":""} aria-label="Room ${i+1} done" title="Mark this room as done"></td>
       <td class="fp-act"><button class="mini" data-k="swap" title="Put the display on the other wall (swaps width and length)">↻</button><button class="mini" data-k="open" title="Open this room in the planner">Open</button><button class="mini" data-k="del" title="Remove">✕</button></td></tr>`;
   }).join("");
 }
@@ -444,7 +470,8 @@ function fpRowEvent(e){
   }
   const v=e.target.type==="checkbox"?e.target.checked:e.target.value;
   if(k==="on"){R.on=v; fpTable(); fpDraw(); return;}
-  if(k==="name"){R.name=v; return;}
+  if(k==="done"){R.done=v; fpTable(); fpDraw(); return;}
+  if(k==="name"){R.name=v; fpKeep(); return;}
   if(k==="W"||k==="D"){
     const n=parseFloat(v), P=FP.pg[R.page];
     if(n>0&&P&&!P.mpp&&R.px&&!R.dimsLbl){ // no scale yet: this room's real size sets the scale for the page
@@ -539,7 +566,7 @@ function fpBuild(){
     const d=byId(R.dev), L=layout(), A=analyse(d,L,0), file=fname(R.name)+".vrc.json";
     files.push({name:file,text:JSON.stringify(buildVrc(0),null,5)});
     const n=A.seats.length;
-    sum.push([R.name,FP.pages>1?R.page:"",R.W,R.D,fpR1(R.W*R.D),R.seats,{label:"plan",est:"estimated",user:"entered"}[R.seatsSrc]||"",
+    sum.push([R.name,R.done?"Yes":"",FP.pages>1?R.page:"",R.W,R.D,fpR1(R.W*R.D),R.seats,{label:"plan",est:"estimated",user:"entered"}[R.seatsSrc]||"",
       `${d.v} ${d.name}`,d.board?`Built in (${d.board}")`:`${A.rec}"${S.dual?" × 2":""}`,`${A.seen}/${n}`,`${A.heardN}/${n}`,file,
       [...(R.warn||[]),...noteList(d,L,A)].join(" · ")]);
     boqRows(d,A).forEach(([item,q,note])=>{
@@ -548,7 +575,7 @@ function fpBuild(){
     });
   }));
   const csv=[[`Floor summary: ${FP.file||"floor plan"}`],[`MeetSpace 3D · ${new Date().toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})} · ceiling ${fpCfg().ceil} m · scale ${(FP.pg[FP.page]||{}).src||""}`],[],
-    ["Room","Page","Width at display (m)","Length (m)","Area (m²)","Seats","Seats from","Device","Display","Seats on camera","Seats heard by mics","VRC file","Notes"],...sum,[],
+    ["Room","Done","Page","Width at display (m)","Length (m)","Area (m²)","Seats","Seats from","Device","Display","Seats on camera","Seats heard by mics","VRC file","Notes"],...sum,[],
     ["Combined BOQ"],["Vendor","Item","Qty"],...[...tot.values()].map(t=>[t.v,t.item,t.q]),[],
     ["BOQ by room"],["Room","Vendor","Item","Qty","Note"],...per];
   files.push({name:`${fname((FP.file||"Floor plan")+" - floor summary")}.csv`,text:"\ufeff"+fpCsv(csv)});
@@ -571,6 +598,116 @@ async function fpGenerate(){
       fpMsg(`Downloaded ${name}: ${n} VRC file${n>1?"s":""} and the floor summary.`+tail);
     }
   }catch(e){fpMsg("Saving failed: "+(e.message||e));}
+}
+/* ---------- marked floor plan (PDF) ---------- */
+/* The plan pages with the rooms marked (green = done, grey dashes = still to do), then a room list. Every page is drawn on a
+   canvas and stored as a JPEG, so room names in any script print correctly. */
+const FP_DONE="#1f8a4c", FP_TODO="#5d6b66", FP_FONT='"Segoe UI",system-ui,sans-serif';
+function fpClip(ctx,s,w){
+  s=String(s); if(ctx.measureText(s).width<=w) return s;
+  while(s.length>1&&ctx.measureText(s+"…").width>w) s=s.slice(0,-1);
+  return s+"…";
+}
+const fpDevName=R=>R.dev?`${byId(R.dev).v} ${byId(R.dev).name}`:"";
+const fpDate=()=>new Date().toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+async function fpPlanPage(n,list){
+  const page=await FP.pdf.getPage(n), v1=page.getViewport({scale:1}), k=Math.min(8,FP_MAXPX/Math.max(v1.width,v1.height)), vp=page.getViewport({scale:k});
+  const W=Math.floor(vp.width), H=Math.floor(vp.height), u=Math.max(W,H)/100, bar=Math.round(u*2.6), cv=document.createElement("canvas");
+  cv.width=W; cv.height=H+bar;
+  const ctx=cv.getContext("2d"); ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H+bar);
+  await page.render({canvas:cv,canvasContext:ctx,viewport:vp,background:"#ffffff"}).promise;
+  ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=1; ctx.fillStyle="#fff"; ctx.fillRect(0,H,W,bar);
+  ctx.textBaseline="middle"; ctx.textAlign="left";
+  list.filter(R=>R.page===n).forEach(R=>{
+    const col=R.done?FP_DONE:FP_TODO, no=FP.rooms.indexOf(R)+1;
+    const p=R.px||(R.lb&&{x0:R.lb.cx-u*3,x1:R.lb.cx+u*3,y0:R.lb.cy-u*1.5,y1:R.lb.cy+u*1.5}); if(!p) return;
+    const w=p.x1-p.x0, h=p.y1-p.y0;
+    ctx.globalAlpha=R.done?0.2:0.06; ctx.fillStyle=col; ctx.fillRect(p.x0,p.y0,w,h); ctx.globalAlpha=1;
+    ctx.strokeStyle=col; ctx.lineWidth=u*(R.done?0.22:0.14); ctx.setLineDash(R.done?[]:[u*0.7,u*0.5]); ctx.strokeRect(p.x0,p.y0,w,h); ctx.setLineDash([]);
+    // name tag along the top edge, no wider than the room (but always readable)
+    const name=`${no}${R.done?" ✓":""}  ${R.name}`, max=Math.max(w,u*6); let f=Math.min(u*1.1,h*0.2);
+    ctx.font=`600 ${f}px ${FP_FONT}`;
+    f*=Math.max(0.5,Math.min(1,(max-f)/ctx.measureText(name).width)); ctx.font=`600 ${f}px ${FP_FONT}`; // shrink a long name before cutting it
+    const t=fpClip(ctx,name,max-f), tw=Math.min(max,ctx.measureText(t).width+f);
+    ctx.fillStyle=col; ctx.fillRect(p.x0,p.y0,tw,f*1.6); ctx.fillStyle="#fff"; ctx.fillText(t,p.x0+f/2,p.y0+f*0.82);
+  });
+  const f=u*1.05, y=H+bar/2; let x=u;
+  ctx.strokeStyle="#cfd8d4"; ctx.lineWidth=Math.max(1,u*0.05); ctx.beginPath(); ctx.moveTo(0,H); ctx.lineTo(W,H); ctx.stroke();
+  const on=list.filter(R=>R.page===n), dn=on.filter(R=>R.done).length;
+  ctx.font=`600 ${f}px ${FP_FONT}`;
+  [[FP_DONE,`Done (${dn})`],[FP_TODO,`To do (${on.length-dn})`]].forEach(([c,s])=>{
+    ctx.fillStyle=c; ctx.fillRect(x,y-f/2,f,f); x+=f*1.4; ctx.fillStyle="#17201d"; ctx.fillText(s,x,y); x+=ctx.measureText(s).width+f*1.6;});
+  ctx.font=`${f}px ${FP_FONT}`; ctx.textAlign="right"; ctx.fillStyle=FP_TODO;
+  ctx.fillText(fpClip(ctx,`${FP.file}${FP.pages>1?` · page ${n}`:""} · ${fpDate()} · MeetSpace 3D`,W-x-u),W-u,y);
+  return {cv,w:W/k,h:(H+bar)/k};
+}
+function fpListPages(list){
+  const PW=842, PH=595, z=2.5, M=36, rh=20, top=104, per=Math.floor((PH-top-M)/rh), out=[], dn=list.filter(R=>R.done).length;
+  const col=[["#",36,24],["Room",62,220],["Page",288,32],["Size (m)",326,76],["Seats",408,40],["Device",454,250],["Status",712,94]];
+  for(let i=0;i<list.length;i+=per){
+    const cv=document.createElement("canvas"); cv.width=PW*z; cv.height=PH*z;
+    const ctx=cv.getContext("2d"); ctx.scale(z,z); ctx.fillStyle="#fff"; ctx.fillRect(0,0,PW,PH); ctx.textBaseline="middle";
+    const put=(s,x,y,w,font,c)=>{ctx.font=`${font} ${FP_FONT}`; ctx.fillStyle=c; ctx.fillText(fpClip(ctx,s,w),x,y);};
+    put(`Meeting rooms: ${FP.file}`,M,46,PW-2*M,"600 18px","#17201d");
+    put(`${dn} of ${list.length} rooms done · ${fpDate()} · MeetSpace 3D`,M,68,PW-2*M,"11px",FP_TODO);
+    col.forEach(([s,x,w])=>put(s,x,top-12,w,"600 10px",FP_TODO));
+    ctx.fillStyle="#9aa8a2"; ctx.fillRect(M,top-2,PW-2*M,1);
+    list.slice(i,i+per).forEach((R,j)=>{
+      const y=top+j*rh, m=y+rh/2;
+      if(R.done){ctx.fillStyle="#e6f4ec"; ctx.fillRect(M,y,PW-2*M,rh);}
+      [FP.rooms.indexOf(R)+1,R.name,R.page,R.W&&R.D?`${R.W} × ${R.D}`:"Not set",R.seats||"",fpDevName(R)].forEach((s,c)=>put(s,col[c][1],m,col[c][2],"10.5px","#17201d"));
+      put(R.done?"✓ Done":"To do",col[6][1],m,col[6][2],"600 10.5px",R.done?FP_DONE:FP_TODO);
+      ctx.fillStyle="#e3e9e6"; ctx.fillRect(M,y+rh-0.5,PW-2*M,0.5);
+    });
+    out.push({cv,w:PW,h:PH});
+  }
+  return out;
+}
+/* Minimal PDF writer: one full-page JPEG per page. */
+async function fpPdfBlob(pages){
+  const enc=new TextEncoder(), parts=[], off=[]; let pos=0;
+  const put=d=>{const b=typeof d==="string"?enc.encode(d):d; parts.push(b); pos+=b.length;};
+  const obj=(n,d)=>{off[n]=pos; put(`${n} 0 obj\n${d}\nendobj\n`);};
+  put("%PDF-1.4\n"); put(new Uint8Array([37,226,227,207,211,10]));
+  obj(1,"<</Type/Catalog/Pages 2 0 R>>");
+  obj(2,`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_,i)=>`${3+i*3} 0 R`).join(" ")}]>>`);
+  for(let i=0;i<pages.length;i++){
+    const {cv,w,h}=pages[i], n=3+i*3, W=w.toFixed(2), H=h.toFixed(2), draw=`q ${W} 0 0 ${H} 0 0 cm /I Do Q`;
+    const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",0.88)); if(!blob) throw new Error("the page image could not be made");
+    const jpg=new Uint8Array(await blob.arrayBuffer());
+    obj(n,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Resources<</XObject<</I ${n+2} 0 R>>>>/Contents ${n+1} 0 R>>`);
+    obj(n+1,`<</Length ${draw.length}>>\nstream\n${draw}\nendstream`);
+    off[n+2]=pos;
+    put(`${n+2} 0 obj\n<</Type/XObject/Subtype/Image/Width ${cv.width}/Height ${cv.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>\nstream\n`);
+    put(jpg); put("\nendstream\nendobj\n"); cv.width=cv.height=0;
+  }
+  const x=pos, N=3+pages.length*3;
+  put(`xref\n0 ${N}\n0000000000 65535 f \n${off.slice(1).map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")}trailer\n<</Size ${N}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF\n`);
+  return new Blob(parts,{type:"application/pdf"});
+}
+async function fpSavePdf(){
+  if(!FP.pdf){fpMsg("Open a PDF floor plan first."); return;}
+  if(FP.busy) return;
+  const list=FP.rooms.filter(R=>R.on||R.done), dn=list.filter(R=>R.done).length;
+  if(!dn){fpMsg("Tick Done on at least one room first, then save the marked plan."); return;}
+  FP.busy=true; $("fpPdf").disabled=true; fpMsg("Making the marked plan…");
+  try{
+    const pages=[];
+    for(const n of [...new Set(list.map(R=>R.page))].sort((a,b)=>a-b)) pages.push(await fpPlanPage(n,list));
+    pages.push(...fpListPages(list));
+    const blob=await fpPdfBlob(pages), name=`${(FP.file||"Floor plan").replace(/[\\/:*?"<>|]+/g,"")} - marked rooms.pdf`;
+    const tail=`: ${dn} of ${list.length} rooms done.`;
+    if(Host.api&&Host.api.save_pdf){
+      const url=await new Promise((ok,no)=>{const r=new FileReader(); r.onload=()=>ok(r.result); r.onerror=()=>no(r.error); r.readAsDataURL(blob);});
+      const r=await Host.api.save_pdf(url,name);
+      fpMsg(!r?"":r.error?r.error:`Saved ${r.path}${tail}`);
+    }else{
+      const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+      fpMsg(`Downloaded ${name}${tail}`);
+    }
+  }catch(e){fpMsg("Saving the PDF failed: "+(e.message||e));}
+  finally{FP.busy=false; $("fpPdf").disabled=false;}
 }
 /* Minimal ZIP writer (stored, no compression) for the browser version. */
 function fpZip(files){
@@ -632,7 +769,7 @@ function fpOpenDialog(){
   const st=$("fpStage");
   st.addEventListener("mousedown",fpDown); st.addEventListener("mousemove",fpMove); st.addEventListener("mouseup",fpUp);
   $("fpTbl").addEventListener("change",fpRowEvent); $("fpTbl").addEventListener("click",fpRowEvent);
-  $("fpGo").addEventListener("click",fpGenerate);
+  $("fpGo").addEventListener("click",fpGenerate); $("fpPdf").addEventListener("click",fpSavePdf);
   $("fpDlg").addEventListener("keydown",e=>{if(e.key==="Escape"&&FP.mode){e.preventDefault(); fpSetMode("");}});
   window.addEventListener("resize",()=>{if($("fpDlg").open&&FP.W) fpZoom(FP.zoom);});
 })();

@@ -701,14 +701,14 @@ async function saveProject(){
   if(!Host.api){
     const a=document.createElement("a");a.href="data:application/json,"+encodeURIComponent(JSON.stringify(S,null,1));a.download=slug()+".room.json";a.click();return;
   }
-  try{const p=await Host.api.save_project(S,slug()+".room.json"); if(p) status("Saved "+p);}catch(e){status("Save failed: "+e);}
+  try{const p=await Host.api.save_project(Object.assign({},S,{fp:undefined}),slug()+".room.json"); if(p) status("Saved "+p);}catch(e){status("Save failed: "+e);}
 }
 async function openProject(){
   if(!Host.api){status("Open needs the desktop app.");return;}
   try{
     const s=await Host.api.open_project(); if(!s) return;
     if(s.error){status(s.error);return;}
-    const th=S.theme; applyState(s.state); S.theme=th; // theme is a viewer preference, not part of the project
+    const th=S.theme, fp=S.fp; applyState(s.state); S.theme=th; S.fp=fp; // theme is a viewer preference, not part of the project
     syncInputs(); buildPlans(); render(); save(); status("Opened "+s.path);
   }catch(e){status("Open failed: "+e);}
 }

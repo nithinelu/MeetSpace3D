@@ -69,6 +69,11 @@ feature except the startup vendor product check, which is only in the Python app
   - **Save VRC files + floor summary…** writes one `.vrc.json` per room (open each in the Video Room Calculator) and
     `<plan> - floor summary.csv`: every room's size, seats, device, display, coverage and notes, a combined BOQ and a
     BOQ per room. In the browser version this is one zip download.
+  - **Done**: tick it for each room you have worked on; the room turns green on the plan. **Save marked plan (PDF)…** writes
+    `<plan> - marked rooms.pdf`: the floor plan with done rooms in green and the rest of the ticked rooms as "To do", then
+    a list of rooms with size, seats, device and status. The pages are images, so their text can't be searched.
+  - Rooms, sizes and Done marks of the last 10 plans are remembered: open the same PDF again to carry on. They stay in the
+    app's settings and are not written into saved room projects.
 - **Vendor product check** (every start, in the background): each product's official page (Cisco/Webex, Logitech, Neat,
   MAXHUB, Huawei, Shure, Sennheiser, Biamp, QSC) is opened in a hidden browser window and checked: still listed, now
   showing a newer model (e.g. G2 → G3), end-of-sale wording, or page gone. The header badge shows progress and the
