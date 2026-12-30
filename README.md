@@ -99,7 +99,9 @@ to this one: `py build_site.py` there reads `web/` from here. See its README.
 - `web/`: UI (`app.js` = catalog, layout, analysis, 2D, BOQ; `view3d.js` = three.js scene; `floorplan.js` = floor plan
   import). three.js r160 and pdf.js 6.5 are bundled in `web/vendor`, so no internet is needed.
 - Last session state: `%APPDATA%\MeetSpace 3D\state.json`.
+- `rust/` (on GitHub): source of the Windows exe (Rust + Tauri 2). Build: `cd rust\src-tauri`, `cargo build --release`.
 
 ## License
-MIT, see [LICENSE](LICENSE). Bundled three.js (web/vendor) is also MIT-licensed; bundled pdf.js (web/vendor/pdfjs) is
-Apache 2.0 (its licence and the decoder licences are in that folder).
+GPL-3.0 (GNU General Public License, version 3), see [LICENSE](LICENSE). © 2026 Nithin Eluvathingal. Versions up to
+v1.1.0 were released under the MIT License. Bundled three.js (MIT) and pdf.js (Apache 2.0) keep their own licenses, see
+[third-party-notices.txt](web/third-party-notices.txt).

@@ -745,7 +745,12 @@ function wire(){
     save();render();
   }));
   $("pname").addEventListener("input",e=>{S.name=e.target.value;save();});
-  document.querySelectorAll("[data-lic]").forEach(b=>b.addEventListener("click",()=>$("licDlg").showModal()));
+  document.querySelectorAll("[data-lic]").forEach(b=>b.addEventListener("click",()=>{
+    $("licDlg").showModal();
+    if(!$("licText").textContent) Promise.all(["gpl-3.0.txt","third-party-notices.txt"].map(f=>fetch(f).then(r=>{if(!r.ok) throw 0; return r.text();})))
+      .then(t=>{$("licText").textContent=t.join("\n\n"+"-".repeat(72)+"\n\n");})
+      .catch(()=>{$("licText").textContent="Full text: https://www.gnu.org/licenses/gpl-3.0.html";});
+  }));
   // section nav: highlight the section currently in view
   const navLinks=[...document.querySelectorAll("#secnav a")];
   const spy=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting) navLinks.forEach(a=>a.classList.toggle("on",a.dataset.sec===e.target.id));});},
